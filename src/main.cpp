@@ -1,16 +1,21 @@
 #include "mat3.hpp"
+#include "mat4.hpp"
 #include "object.hpp"
 #include "operations.hpp"
 #include "quaternion.hpp"
 #include "scene_graph.hpp"
 #include "camera.hpp"
+#include <ncurses.h>
 #include <unistd.h>
 #include "rasterizer.hpp"
 #include "triangle.hpp"
 #include <chrono>
 #include <thread>
+#include <utility>
+#include <sys/ioctl.h>
 
 void frame(SceneGraph& scene, Camera& camera, Rasterizer& rasterizer);
+std::pair<int, int> getTerminalSize();
 
 int main()
 {
@@ -20,14 +25,16 @@ int main()
     const microseconds frame_duration(1000000 / fps); 
     auto next_frame = steady_clock::now();
 
-    int target_lines = 71;
-    int target_cols = 281;
+    std::pair<int, int> ttySize = getTerminalSize();
+
+    int target_lines = ttySize.first;
+    int target_cols = ttySize.second;
 
     long long unsigned int current_frame = 0;
 
     Rasterizer rasterizer(target_cols,target_lines);
 
-    float ratio_of_terminal_pixel = 0.55;
+    float ratio_of_terminal_pixel = 1.0;
 
     SceneGraph scene;
     Camera camera(90, target_cols/float(target_lines) * ratio_of_terminal_pixel, 1, 100);
@@ -101,4 +108,12 @@ void frame(SceneGraph& scene, Camera& camera, Rasterizer& rasterizer)
     }
     rasterizer.NDCtoScreen(sizeBuf);
     rasterizer.DrawAllTriangles(sizeBuf);
+}
+
+std::pair<int, int> getTerminalSize() {
+    struct winsize w;
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == -1) {
+        return {0, 0}; // Fallback if stdout is redirected/piped
+    }
+    return {w.ws_row, w.ws_col};
 }
