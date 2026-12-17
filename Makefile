@@ -9,7 +9,13 @@ SOURCES := $(wildcard src/*.cpp)
 OBJECTS := $(patsubst src/%.cpp,build/%.o,$(SOURCES))
 DEPS := $(OBJECTS:.o=.d)
 
-.PHONY: all run clean
+TEST_TARGET := build/rasterizer-tests
+TEST_SOURCES := $(wildcard tests/*.cpp) \
+	src/mat3.cpp src/mat4.cpp src/operations.cpp src/quaternion.cpp \
+	src/triangle.cpp src/object.cpp src/scene_graph.cpp src/camera.cpp
+GTEST_LIBS ?= -lgtest_main -lgtest
+
+.PHONY: all run test clean
 
 all: $(TARGET)
 
@@ -25,7 +31,14 @@ build:
 run: $(TARGET)
 	./$(TARGET)
 
+# Requires GoogleTest development files. No terminal or ncurses needed.
+test: $(TEST_TARGET)
+	./$(TEST_TARGET) $(TEST_ARGS)
+
+$(TEST_TARGET): $(TEST_SOURCES) $(wildcard src/*.hpp) Makefile | build
+	$(CXX) $(CPPFLAGS) -Isrc $(CXXFLAGS) -pthread $(TEST_SOURCES) $(LDFLAGS) $(GTEST_LIBS) -o $@
+
 clean:
-	$(RM) $(OBJECTS) $(DEPS) $(TARGET)
+	$(RM) $(OBJECTS) $(DEPS) $(TARGET) $(TEST_TARGET) $(TEST_TARGET).exe
 
 -include $(DEPS)
