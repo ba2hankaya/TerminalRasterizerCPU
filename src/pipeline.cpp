@@ -4,12 +4,12 @@
 
 void ApplyMVPToTrianglesAndPassToRasterizer(const std::vector<Triangle>& triangles, const Matrix4x4& mvpMatrix, Rasterizer& rasterizer, int& sizeBuf)
 {
-    if(sizeBuf + 6 > 20000)
-    {
-        return;
-    }
     for (const auto& triangle : triangles)
     {
+        if(sizeBuf + 6 > Rasterizer::vertexBufferSize)
+        {
+            return;
+        }
         const Vector4& v1 = triangle.x();
         const Vector4& v2 = triangle.y();
         const Vector4& v3 = triangle.z();

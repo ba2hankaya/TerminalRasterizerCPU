@@ -37,7 +37,8 @@ class Rasterizer
 
     static uint8_t ToByte(float v);
 
-    Vector4 vertexBuffer[20000]; // Assuming a maximum of 20000 vertices
+    static constexpr int vertexBufferSize = 20000; // Assuming a maximum of 20000 vertices
+    Vector4 vertexBuffer[vertexBufferSize];
     float* depthBuffer; // one depth per sample: width * height * sampleCount
     Rasterizer(int width, int height);
 

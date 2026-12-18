@@ -123,3 +123,40 @@ TEST(ApplyMvp, RefusesToWritePastTheEndOfTheVertexBuffer) {
                                          *raster, sizeBuf);
   EXPECT_EQ(sizeBuf, 19998);
 }
+
+TEST(ApplyMvp, TrianglesBeyondTheBufferCapacityAreDroppedWithoutOverflowing) {
+  // 4000 triangles need 24000 vertex slots, but the buffer only has 20000.
+  Object big;
+  const Triangle t({0, 0, 0, 1}, {1, 0, 0, 1}, {0, 1, 0, 1}, {1, 0, 0, 1},
+                   {0, 1, 0, 1}, {0, 0, 1, 1});
+  for (int i = 0; i < 4000; ++i) big.addTriangle(t);
+  auto raster = std::make_unique<Rasterizer>(8, 8);
+  int sizeBuf = 0;
+  ApplyMVPToTrianglesAndPassToRasterizer(big.getTriangles(), Matrix4x4::Identity(),
+                                         *raster, sizeBuf);
+  // 3333 whole triangles fit (3333 * 6 = 19998 slots); the rest are dropped.
+  EXPECT_EQ(sizeBuf, 19998);
+  EXPECT_LE(sizeBuf, Rasterizer::vertexBufferSize);
+}
+
+TEST(ApplyMvp, OnlyTheTrianglesThatStillFitAreWritten) {
+  Object box;
+  box.createBox(1, 1, 1);
+  auto raster = std::make_unique<Rasterizer>(8, 8);
+  int sizeBuf = Rasterizer::vertexBufferSize - 6 - 4;  // room for exactly one triangle
+  ApplyMVPToTrianglesAndPassToRasterizer(box.getTriangles(), Matrix4x4::Identity(),
+                                         *raster, sizeBuf);
+  EXPECT_EQ(sizeBuf, Rasterizer::vertexBufferSize - 4);
+}
+
+TEST(ApplyMvp, ASecondObjectAddsToWhatTheFirstLeftInTheBuffer) {
+  Object box;
+  box.createBox(1, 1, 1);
+  auto raster = std::make_unique<Rasterizer>(8, 8);
+  int sizeBuf = 0;
+  ApplyMVPToTrianglesAndPassToRasterizer(box.getTriangles(), Matrix4x4::Identity(),
+                                         *raster, sizeBuf);
+  ApplyMVPToTrianglesAndPassToRasterizer(box.getTriangles(), Matrix4x4::Identity(),
+                                         *raster, sizeBuf);
+  EXPECT_EQ(sizeBuf, 2 * 12 * 6);
+}
