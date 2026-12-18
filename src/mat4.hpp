@@ -27,6 +27,10 @@ class Vector4
     {
         return Vector4(x + other.x, y + other.y, z + other.z, w + other.w);
     }
+    Vector4 operator*(float s) const
+    {
+        return Vector4(x * s, y * s, z * s, w * s);
+    }
 };
 
 class Matrix4x4 
