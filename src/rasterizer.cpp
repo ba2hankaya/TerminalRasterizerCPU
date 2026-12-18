@@ -268,5 +268,5 @@ void Rasterizer::ClearDepthBuffer()
 
 void Rasterizer::ClearVertexBuffer()
 {
-    memset(vertexBuffer, 0x00, sizeof(vertexBuffer));
+    std::fill(std::begin(vertexBuffer), std::end(vertexBuffer), Vector4());
 }
