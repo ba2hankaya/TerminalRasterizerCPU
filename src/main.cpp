@@ -5,6 +5,7 @@
 #include "quaternion.hpp"
 #include "scene_graph.hpp"
 #include "camera.hpp"
+#include <cmath>
 #include <csignal>
 #include <unistd.h>
 #include "rasterizer.hpp"
