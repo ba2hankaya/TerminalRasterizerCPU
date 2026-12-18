@@ -1,0 +1,14 @@
+Square (square.ttf)
+
+Author:   Wouter van Oortmerssen
+Source:   https://strlen.com/square/
+License:  Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+          https://creativecommons.org/licenses/by/3.0/
+
+This is the font file exactly as downloaded from the source above; it has not
+been modified (SHA-256 84bd5079b50eb341cd67d4c8680eb3fdde240ffa0a46df1bc85ecd4781cffdfb).
+
+The font is included for convenience only. The program does not read it: it is
+the font the project's character ramp was measured against, and installing it in
+your terminal gives the intended square character cells. The font is not covered
+by this project's own license; it remains under the license stated above.
