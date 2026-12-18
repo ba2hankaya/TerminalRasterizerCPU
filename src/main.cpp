@@ -8,6 +8,7 @@
 #include <cmath>
 #include <csignal>
 #include <cstdio>
+#include <stdexcept>
 #include <string>
 #include <unistd.h>
 #include "rasterizer.hpp"
@@ -36,7 +37,13 @@ int main()
     const microseconds frame_duration(1000000 / fps); 
     auto next_frame = steady_clock::now();
 
-    std::pair<int, int> ttySize = getTerminalSize();
+    std::pair<int, int> ttySize;
+    try {
+        ttySize = getTerminalSize();
+    } catch (const std::exception& e) {
+        fprintf(stderr, "error: %s\n", e.what());
+        return 1;
+    }
 
     int target_lines = ttySize.first;
     int target_cols = ttySize.second;
@@ -117,7 +124,10 @@ int main()
 std::pair<int, int> getTerminalSize() {
     struct winsize w;
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) == -1) {
-        return {0, 0}; // Fallback if stdout is redirected/piped
+        throw std::runtime_error("could not read the terminal size (is stdout redirected or piped?)");
+    }
+    if (w.ws_row == 0 || w.ws_col == 0) {
+        throw std::runtime_error("terminal size read as 0 (rows=" + std::to_string(w.ws_row) + ", cols=" + std::to_string(w.ws_col) + ")");
     }
     return {w.ws_row, w.ws_col};
 }
