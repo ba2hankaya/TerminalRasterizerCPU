@@ -77,7 +77,7 @@ int main()
 
     while (running) {
         auto frameStart = steady_clock::now();
-        box.setLocalMatrix(multiply(rotation(EulerAngles( 3.14/2 * sin(current_frame/240.0), 3.14/4 * sin(current_frame/120.0) , 3.14/4 * sin(current_frame/120.0))),translation(Vector3(0,0,0))));
+        box.setLocalMatrix(multiply(rotation(EulerAngles( M_PI/2 * sin(current_frame/240.0), M_PI/4 * sin(current_frame/120.0) , M_PI/4 * sin(current_frame/120.0))),translation(Vector3(0,0,0))));
         next_frame += frame_duration;
         frame(scene, camera, rasterizer, stats);
         auto presentStart = steady_clock::now();
