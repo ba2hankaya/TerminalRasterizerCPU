@@ -29,12 +29,15 @@ class Rasterizer
         "%", "@", "\u2591", "\u2592", "\u2593", "\u258A", "\u2589", "\u2588"
     };
 
-    std::vector<uint8_t> colorBuffer; // RGB, 3 bytes per pixel
-    std::vector<float> alphaBuffer;   // alpha per pixel, selects the printed character
+    //Samples per pixel for MSAA
+    static constexpr int sampleCount = 16;
+    static_assert(sampleCount > 0 && (sampleCount & (sampleCount - 1)) == 0, "sampleCount must be a power of two");
+    float sampleOffsets[sampleCount][2];
+    std::vector<Vector4> sampleColor; // width * height * sampleCount
 
     public:
     Vector4 vertexBuffer[20000]; // Assuming a maximum of 20000 vertices
-    float* depthBuffer;
+    float* depthBuffer; // one depth per sample: width * height * sampleCount
     Rasterizer(int width, int height)
     {
         this->width = width;
@@ -47,10 +50,11 @@ class Rasterizer
             0, 0, 0, 1
         );
 
-        depthBuffer = new float[width * height];
+        CalculateSampleOffsets();
 
-        colorBuffer.assign(width * height * 3, 0);
-        alphaBuffer.assign(width * height, 0.0f);
+        depthBuffer = new float[width * height * sampleCount];
+
+        sampleColor.assign(width * height * sampleCount, Vector4(0, 0, 0, 0));
 
         // ncurses owns terminal setup/teardown and (later) input.
         // Drawing bypasses it: frames are written with printf-style escape codes,
@@ -86,14 +90,13 @@ class Rasterizer
 
     void DrawAllTriangles(int sizeBuffer)
     {
-        ClearScreen();
+        ClearDepthBuffer();
         for (int i = 0; i  + 5 < sizeBuffer; i += 6)
         {
             DrawTriangle(vertexBuffer[i], vertexBuffer[i + 1], vertexBuffer[i + 2], vertexBuffer[i + 3], vertexBuffer[i + 4], vertexBuffer[i + 5]);
         }
+        Present(); // resolves samples, so it must run before the depth buffer is cleared
         ClearVertexBuffer();
-        ClearDepthBuffer();
-        Present();
     }
 
     private:
@@ -104,45 +107,61 @@ class Rasterizer
         MSAA(minX, minY, maxX, maxY, v1, v2, v3, color1, color2, color3);
     }
 
+    // Computes sampleOffsets for sampleCount samples.
+    void CalculateSampleOffsets()
+    {
+        for (int i = 0; i < sampleCount; ++i)
+        {
+            // Van der Corput sequence: mirror the bits of i around the binary point.
+            float reversed = 0.0f;
+            float place = 0.5f;
+            for (int bits = i; bits > 0; bits >>= 1, place *= 0.5f)
+            {
+                if (bits & 1)
+                {
+                    reversed += place;
+                }
+            }
+            int row = static_cast<int>(reversed * sampleCount);
+
+            sampleOffsets[i][0] = (i + 0.5f) / sampleCount;
+            sampleOffsets[i][1] = (row + 0.5f) / sampleCount;
+        }
+    }
+
+    // Tests each of the pixel's samples against the triangle. Covered samples that
+    // pass the depth test store their own interpolated depth and color.
     void MSAA(const int& minx, const int& miny, const int& maxx, const int& maxy, const Vector4& v1, const Vector4& v2, const Vector4& v3, const Vector4& c1,const Vector4& c2,const Vector4& c3)
     {
-
-        for(int x = minx; x <= maxx; x += 1)
+        for(int x = std::max(minx, 0); x <= std::min(maxx, width - 1); x += 1)
         {
-            for(int y = miny; y <= maxy; y += 1)
+            for(int y = std::max(miny, 0); y <= std::min(maxy, height - 1); y += 1)
             {
-                float centerX = x + 0.5f;
-                float centerY = y + 0.5f;
-
-                float edge12 = (v2.x - v1.x) * (centerY - v1.y) - (v2.y - v1.y) * (centerX - v1.x);
-                float edge23 = (v3.x - v2.x) * (centerY - v2.y) - (v3.y - v2.y) * (centerX - v2.x);
-                float edge13 = (v1.x - v3.x) * (centerY - v3.y) - (v1.y - v3.y) * (centerX - v3.x);
-
-                if(edge12 <= 0 && edge23 <= 0 && edge13 <= 0)
+                for(int s = 0; s < sampleCount; ++s)
                 {
-                    edge12 = -edge12;
-                    edge23 = -edge23;
-                    edge13 = -edge13;
-                }
+                    float sampleX = x + sampleOffsets[s][0];
+                    float sampleY = y + sampleOffsets[s][1];
 
-                if(edge12 >= 0 && edge23 >= 0 && edge13 >= 0)
-                {
-                    int screenX = static_cast<int>(x);
-                    int screenY = static_cast<int>(y);
+                    float edge12 = (v2.x - v1.x) * (sampleY - v1.y) - (v2.y - v1.y) * (sampleX - v1.x);
+                    float edge23 = (v3.x - v2.x) * (sampleY - v2.y) - (v3.y - v2.y) * (sampleX - v2.x);
+                    float edge13 = (v1.x - v3.x) * (sampleY - v3.y) - (v1.y - v3.y) * (sampleX - v3.x);
 
-                    if(screenX >= 0 && screenX < width && screenY >= 0 && screenY < height)
+                    if(edge12 <= 0 && edge23 <= 0 && edge13 <= 0)
+                    {
+                        edge12 = -edge12;
+                        edge23 = -edge23;
+                        edge13 = -edge13;
+                    }
+
+                    if(edge12 >= 0 && edge23 >= 0 && edge13 >= 0)
                     {
                         Barycentric bary = ComputeBarycentric(edge12, edge23, edge13);
                         float depth = InterpolateAttribute(bary, v1.z, v2.z, v3.z);
-                        if(depthBuffer[y * width + x] > depth)
+                        int index = (y * width + x) * sampleCount + s;
+                        if(depthBuffer[index] > depth)
                         {
-                            Vector4 color = InterpolateAttribute(bary, c1, c2, c3);
-                            uint8_t* pixel = &colorBuffer[(y * width + x) * 3];
-                            pixel[0] = ToByte(color.x);
-                            pixel[1] = ToByte(color.y);
-                            pixel[2] = ToByte(color.z);
-                            alphaBuffer[y * width + x] = color.w;
-                            depthBuffer[y * width + x] = depth;
+                            sampleColor[index] = InterpolateAttribute(bary, c1, c2, c3);
+                            depthBuffer[index] = depth;
                         }
                     }
                 }
@@ -187,6 +206,34 @@ class Rasterizer
         return std::clamp(static_cast<int>(alpha * gradientSize), 0, gradientSize - 1);
     }
 
+    // Averages a pixel's samples. 
+    void ResolvePixel(int x, int y, uint8_t rgb[3], float& alpha) const
+    {
+        float r = 0, g = 0, b = 0, a = 0;
+        int covered = 0;
+        const int base = (y * width + x) * sampleCount;
+        for (int s = 0; s < sampleCount; ++s)
+        {
+            if (depthBuffer[base + s] == std::numeric_limits<float>::max())
+            {
+                continue; // never written this frame
+            }
+            const Vector4& c = sampleColor[base + s];
+            r += c.x; g += c.y; b += c.z; a += c.w;
+            ++covered;
+        }
+        if (covered == 0)
+        {
+            rgb[0] = rgb[1] = rgb[2] = 0;
+            alpha = 0.0f;
+            return;
+        }
+        rgb[0] = ToByte(r / covered);
+        rgb[1] = ToByte(g / covered);
+        rgb[2] = ToByte(b / covered);
+        alpha = a / sampleCount;
+    }
+
     // Writes the whole frame with a single fwrite. Each pixel is one character
     // chosen by alpha, drawn in its 24-bit ANSI foreground color.
     void Present()
@@ -200,14 +247,16 @@ class Rasterizer
         {
             for (int x = 0; x < width; ++x)
             {
-                const uint8_t* p = &colorBuffer[(y * width + x) * 3];
-                if (p[0] != lastR || p[1] != lastG || p[2] != lastB)
+                uint8_t rgb[3];
+                float alpha;
+                ResolvePixel(x, y, rgb, alpha);
+                if (rgb[0] != lastR || rgb[1] != lastG || rgb[2] != lastB)
                 {
-                    int n = snprintf(buf, sizeof(buf), "\x1b[38;2;%d;%d;%dm", p[0], p[1], p[2]);
+                    int n = snprintf(buf, sizeof(buf), "\x1b[38;2;%d;%d;%dm", rgb[0], rgb[1], rgb[2]);
                     out.append(buf, n);
-                    lastR = p[0]; lastG = p[1]; lastB = p[2];
+                    lastR = rgb[0]; lastG = rgb[1]; lastB = rgb[2];
                 }
-                out += transparencyGradient[AlphaToIndex(alphaBuffer[y * width + x])];
+                out += transparencyGradient[AlphaToIndex(alpha)];
             }
             if (y + 1 < height)
             {
@@ -232,15 +281,9 @@ class Rasterizer
         maxY = static_cast<int>(std::ceil(std::max({v1.y, v2.y, v3.y})));
     }
 
-    void ClearScreen()
-    {
-        std::fill(colorBuffer.begin(), colorBuffer.end(), 0);
-        std::fill(alphaBuffer.begin(), alphaBuffer.end(), 0.0f);
-    }
-
     void ClearDepthBuffer()
     {
-        std::fill_n(depthBuffer, width * height, std::numeric_limits<float>::max());
+        std::fill_n(depthBuffer, width * height * sampleCount, std::numeric_limits<float>::max());
     }
 
     void ClearVertexBuffer()
