@@ -5,7 +5,7 @@
 #include "quaternion.hpp"
 #include "scene_graph.hpp"
 #include "camera.hpp"
-#include <ncurses.h>
+#include <csignal>
 #include <unistd.h>
 #include "rasterizer.hpp"
 #include "triangle.hpp"
@@ -17,9 +17,15 @@
 void frame(SceneGraph& scene, Camera& camera, Rasterizer& rasterizer);
 std::pair<int, int> getTerminalSize();
 
+static volatile std::sig_atomic_t running = 1;
+static void onSignal(int) { running = 0; }
+
 int main()
 {
     using namespace std::chrono;
+
+    std::signal(SIGINT, onSignal);
+    std::signal(SIGTERM, onSignal);
 
     int fps = 60;
     const microseconds frame_duration(1000000 / fps); 
@@ -49,7 +55,7 @@ int main()
     scene.addObject(&o, -1);
     scene.addObject( &box, 1);
 
-    while (true) {
+    while (running) {
         box.setLocalMatrix(multiply(rotation(EulerAngles( 3.14/2 * sin(current_frame/240.0), 3.14/4 * sin(current_frame/120.0) , 3.14/4 * sin(current_frame/120.0))),translation(Vector3(0,0,0))));
         next_frame += frame_duration;
         frame(scene, camera, rasterizer);
@@ -57,8 +63,7 @@ int main()
         current_frame++;
     }
 
-    endwin();
-    return 0;
+    return 0; 
 }
 
 void ApplyMVPToTrianglesAndPassToRasterizer(const std::vector<Triangle>& triangles, const Matrix4x4& mvpMatrix, Rasterizer& rasterizer, int& sizeBuf)
