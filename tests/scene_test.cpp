@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <set>
 
-#include "camera.hpp"
-#include "scene_graph.hpp"
+#include "../src/camera.hpp"
+#include "../src/scene_graph.hpp"
 
 namespace {
 const Vector4 red(1, 0, 0, 1), green(0, 1, 0, 1), blue(0, 0, 1, 1);

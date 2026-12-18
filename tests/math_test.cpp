@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "operations.hpp"
+#include "../src/operations.hpp"
 
 namespace {
 constexpr float tolerance = 1e-5f;
