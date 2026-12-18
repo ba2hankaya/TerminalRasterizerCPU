@@ -22,15 +22,15 @@ class Rasterizer
     Matrix4x4 viewportMatrix;
 
     // Alpha -> character ramp used by Present(), from empty to a full block.
-    // Entries are UTF-8 strings because some glyphs are multi-byte.
+    // Entries are UTF-8 strings because the last glyph is multi-byte.
     static constexpr int gradientSize = 16;
     const char* transparencyGradient[gradientSize] = {
-        " ", ".", ":", "-", "=", "+", "*", "#",
-        "%", "@", "\u2591", "\u2592", "\u2593", "\u258A", "\u2589", "\u2588"
+        " ", ".", ";", "|", "~", "[", "%", "+",
+        "?", "=", "*", "&", "@", "#", "$", "\u2588"
     };
 
     //Samples per pixel for MSAA
-    static constexpr int sampleCount = 16;
+    static constexpr int sampleCount = 4;
     static_assert(sampleCount > 0 && (sampleCount & (sampleCount - 1)) == 0, "sampleCount must be a power of two");
     float sampleOffsets[sampleCount][2];
     std::vector<Vector4> sampleColor; // width * height * sampleCount
