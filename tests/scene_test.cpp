@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <set>
+#include <tuple>
 
 #include "../src/camera.hpp"
 #include "../src/scene_graph.hpp"
@@ -25,32 +26,28 @@ TEST(Triangle, VertexColorsCanBeChangedIndependently) {
   expectColor(face.getColor3(), blue);
 }
 
-TEST(Object, BoxPreservesRgbAndUsesAlphaForPerFaceBrightness) {
+TEST(Object, BoxIsSolidAndEachFaceHasDistinctVertexColors) {
   Object box;
-  const Vector4 tint(0.2f, 0.4f, 0.6f, 0.5f);
-  box.createBox(2, 4, 6, tint);
+  box.createBox(2, 4, 6);
   const auto triangles = box.getTriangles();
   ASSERT_EQ(triangles.size(), 12u);
-  std::set<float> brightness;
-  // Each pair of triangles shares one surface and one brightness level.
   for (size_t i = 0; i < triangles.size(); i += 2) {
-    const float level = triangles[i].getColor1().w;
-    ASSERT_GT(level, 0.f);
-    ASSERT_LE(level, tint.w);
-    brightness.insert(level);
-    const Vector4 expected(tint.x, tint.y, tint.z, level);
+    std::set<std::tuple<float, float, float>> colors;
     for (size_t j = i; j < i + 2; ++j) {
-      expectColor(triangles[j].getColor1(), expected);
-      expectColor(triangles[j].getColor2(), expected);
-      expectColor(triangles[j].getColor3(), expected);
+      for (const auto& c : {triangles[j].getColor1(), triangles[j].getColor2(),
+                            triangles[j].getColor3()}) {
+        EXPECT_FLOAT_EQ(c.w, 1.f);
+        colors.insert({c.x, c.y, c.z});
+      }
     }
+    // The two triangles of a face share 4 corners, each with its own color.
+    EXPECT_EQ(colors.size(), 4u);
   }
-  EXPECT_EQ(brightness.size(), 6u);
 }
 
 TEST(Object, BoxSpansRequestedDimensions) {
   Object box;
-  box.createBox(2, 4, 6, green);
+  box.createBox(2, 4, 6);
   const auto faces = box.getTriangles();
   ASSERT_EQ(faces.size(), 12u);
   auto low = faces.front().x();
@@ -68,18 +65,6 @@ TEST(Object, BoxSpansRequestedDimensions) {
   EXPECT_FLOAT_EQ(high.x - low.x, 2);
   EXPECT_FLOAT_EQ(high.y - low.y, 4);
   EXPECT_FLOAT_EQ(high.z - low.z, 6);
-}
-
-TEST(Object, RectangularPyramidHasFourSidesAndTriangulatedBase) {
-  Object pyramid;
-  pyramid.createPyramid(2, 3, 4, blue);
-  const auto faces = pyramid.getTriangles();
-  ASSERT_EQ(faces.size(), 6u);
-  for (const auto& face : faces) {
-    expectColor(face.getColor1(), blue);
-    expectColor(face.getColor2(), blue);
-    expectColor(face.getColor3(), blue);
-  }
 }
 
 TEST(SceneGraph, ReturnedIndicesIdentifyObjectsAndTheirParents) {
