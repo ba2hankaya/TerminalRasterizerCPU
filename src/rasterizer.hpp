@@ -4,6 +4,7 @@
 #include "mat4.hpp"
 #include "operations.hpp"
 #include <cstdint>
+#include <string>
 #include <vector>
 
 class Rasterizer
@@ -28,6 +29,10 @@ class Rasterizer
     float sampleOffsets[sampleCount][2];
     std::vector<Vector4> sampleColor; // width * height * sampleCount
 
+    std::vector<std::string> overlayLines;
+    double rasterMs = 0;
+    double presentMs = 0;
+
     public:
     Vector4 vertexBuffer[20000]; // Assuming a maximum of 20000 vertices
     float* depthBuffer; // one depth per sample: width * height * sampleCount
@@ -41,6 +46,13 @@ class Rasterizer
     void NDCtoScreen(int sizeBuffer);
 
     void DrawAllTriangles(int sizeBuffer);
+
+    // Text drawn over the bottom-right corner of every frame (one string per line, ASCII only).
+    void SetOverlay(const std::vector<std::string>& lines);
+
+    // Time spent rasterizing and writing the terminal output in the last DrawAllTriangles call.
+    double GetRasterMs() const;
+    double GetPresentMs() const;
 
     private:
     void DrawTriangle(const Vector4& v1, const Vector4& color1, const Vector4& v2, const Vector4& color2, const Vector4& v3, const Vector4& color3);

@@ -1,5 +1,6 @@
 #include "rasterizer.hpp"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -56,13 +57,34 @@ void Rasterizer::NDCtoScreen(int sizeBuffer)
 
 void Rasterizer::DrawAllTriangles(int sizeBuffer)
 {
+    using clock = std::chrono::steady_clock;
+    auto start = clock::now();
     ClearDepthBuffer();
     for (int i = 0; i  + 5 < sizeBuffer; i += 6)
     {
         DrawTriangle(vertexBuffer[i], vertexBuffer[i + 1], vertexBuffer[i + 2], vertexBuffer[i + 3], vertexBuffer[i + 4], vertexBuffer[i + 5]);
     }
+    auto rasterEnd = clock::now();
     Present(); // resolves samples, so it must run before the depth buffer is cleared
+    auto presentEnd = clock::now();
+    rasterMs = std::chrono::duration<double, std::milli>(rasterEnd - start).count();
+    presentMs = std::chrono::duration<double, std::milli>(presentEnd - rasterEnd).count();
     ClearVertexBuffer();
+}
+
+void Rasterizer::SetOverlay(const std::vector<std::string>& lines)
+{
+    overlayLines = lines;
+}
+
+double Rasterizer::GetRasterMs() const
+{
+    return rasterMs;
+}
+
+double Rasterizer::GetPresentMs() const
+{
+    return presentMs;
 }
 
 void Rasterizer::DrawTriangle(const Vector4& v1, const Vector4& color1, const Vector4& v2, const Vector4& color2, const Vector4& v3, const Vector4& color3)
@@ -205,6 +227,26 @@ void Rasterizer::Present()
             out.append(buf, n);
             lastR = lastG = lastB = -1;
         }
+    }
+    // Overlay: bright white on black, as a block against the bottom-right corner
+    int overlayWidth = 0;
+    for (const std::string& line : overlayLines)
+    {
+        overlayWidth = std::max(overlayWidth, static_cast<int>(line.size()));
+    }
+    overlayWidth = std::min(overlayWidth, width);
+    for (size_t i = 0; i < overlayLines.size(); ++i)
+    {
+        std::string line = overlayLines[i].substr(0, overlayWidth);
+        line.resize(overlayWidth, ' ');
+        int row = height - static_cast<int>(overlayLines.size()) + static_cast<int>(i) + 1;
+        if (row < 1)
+        {
+            continue;
+        }
+        int n = snprintf(buf, sizeof(buf), "\x1b[%d;%dH\x1b[0m\x1b[97;40m", row, width - overlayWidth + 1);
+        out.append(buf, n);
+        out += line;
     }
     out += "\x1b[0m";
     fwrite(out.data(), 1, out.size(), stdout);

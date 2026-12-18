@@ -6,7 +6,10 @@
 #include "scene_graph.hpp"
 #include "camera.hpp"
 #include <cmath>
+#include <cmath>
 #include <csignal>
+#include <cstdio>
+#include <string>
 #include <unistd.h>
 #include "rasterizer.hpp"
 #include "triangle.hpp"
@@ -15,7 +18,13 @@
 #include <utility>
 #include <sys/ioctl.h>
 
-void frame(SceneGraph& scene, Camera& camera, Rasterizer& rasterizer);
+struct FrameStats
+{
+    double transformMs = 0;
+    int triangles = 0;
+};
+
+void frame(SceneGraph& scene, Camera& camera, Rasterizer& rasterizer, FrameStats& stats);
 std::pair<int, int> getTerminalSize();
 
 static volatile std::sig_atomic_t running = 1;
@@ -56,10 +65,48 @@ int main()
     scene.addObject(&o, -1);
     scene.addObject( &box, 1);
 
+    FrameStats stats;
+    int statFrames = 0;
+    double statFrameMs = 0, statTransformMs = 0, statRasterMs = 0, statPresentMs = 0;
+    auto statWindowStart = steady_clock::now();
+
     while (running) {
+        auto frameStart = steady_clock::now();
         box.setLocalMatrix(multiply(rotation(EulerAngles( 3.14/2 * sin(current_frame/240.0), 3.14/4 * sin(current_frame/120.0) , 3.14/4 * sin(current_frame/120.0))),translation(Vector3(0,0,0))));
         next_frame += frame_duration;
-        frame(scene, camera, rasterizer);
+        frame(scene, camera, rasterizer, stats);
+        auto workEnd = steady_clock::now();
+
+        // Average over 0.25 s windows so the numbers stay readable.
+        statFrameMs += duration<double, std::milli>(workEnd - frameStart).count();
+        statTransformMs += stats.transformMs;
+        statRasterMs += rasterizer.GetRasterMs();
+        statPresentMs += rasterizer.GetPresentMs();
+        ++statFrames;
+        double windowSeconds = duration<double>(workEnd - statWindowStart).count();
+        if (windowSeconds >= 0.25)
+        {
+            char line[32];
+            std::vector<std::string> lines;
+            snprintf(line, sizeof(line), "fps    %6.1f", statFrames / windowSeconds);
+            lines.push_back(line);
+            snprintf(line, sizeof(line), "frame  %6.2f ms", statFrameMs / statFrames);
+            lines.push_back(line);
+            snprintf(line, sizeof(line), "xform  %6.2f ms", statTransformMs / statFrames);
+            lines.push_back(line);
+            snprintf(line, sizeof(line), "raster %6.2f ms", statRasterMs / statFrames);
+            lines.push_back(line);
+            snprintf(line, sizeof(line), "output %6.2f ms", statPresentMs / statFrames);
+            lines.push_back(line);
+            snprintf(line, sizeof(line), "tris   %6d", stats.triangles);
+            lines.push_back(line);
+            snprintf(line, sizeof(line), "res    %3dx%-3d", target_cols, target_lines);
+            lines.push_back(line);
+            rasterizer.SetOverlay(lines);
+            statFrames = 0;
+            statFrameMs = statTransformMs = statRasterMs = statPresentMs = 0;
+            statWindowStart = workEnd;
+        }
         std::this_thread::sleep_until(next_frame);
         current_frame++;
     }
@@ -98,8 +145,9 @@ void ApplyMVPToTrianglesAndPassToRasterizer(const std::vector<Triangle>& triangl
 }
 
 
-void frame(SceneGraph& scene, Camera& camera, Rasterizer& rasterizer)
+void frame(SceneGraph& scene, Camera& camera, Rasterizer& rasterizer, FrameStats& stats)
 {
+    auto transformStart = std::chrono::steady_clock::now();
     scene.updateDirty();
     std::vector<Object*> sceneObjects = scene.getAllObjects();
     std::vector<Object*> objects = camera.cullFrustum(sceneObjects);
@@ -113,6 +161,8 @@ void frame(SceneGraph& scene, Camera& camera, Rasterizer& rasterizer)
         ApplyMVPToTrianglesAndPassToRasterizer(obj->getTriangles(), mvpMatrix, rasterizer, sizeBuf);
     }
     rasterizer.NDCtoScreen(sizeBuf);
+    stats.transformMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - transformStart).count();
+    stats.triangles = sizeBuf / 6;
     rasterizer.DrawAllTriangles(sizeBuf);
 }
 
