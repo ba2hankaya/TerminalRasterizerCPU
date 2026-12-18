@@ -12,7 +12,8 @@ DEPS := $(OBJECTS:.o=.d)
 TEST_TARGET := build/rasterizer-tests
 TEST_SOURCES := $(wildcard tests/*.cpp) \
 	src/quaternion.cpp \
-	src/triangle.cpp src/object.cpp src/scene_graph.cpp src/camera.cpp
+	src/triangle.cpp src/object.cpp src/scene_graph.cpp src/camera.cpp \
+	src/rasterizer.cpp src/frame_text.cpp src/pipeline.cpp
 GTEST_LIBS ?= -lgtest_main -lgtest
 
 .PHONY: all run test clean

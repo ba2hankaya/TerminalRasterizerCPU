@@ -2,11 +2,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <cstring>
 #include <limits>
-#include <ncurses.h>
-#include <cstdio>
-#include <string>
 
 Rasterizer::Rasterizer(int width, int height)
 {
@@ -26,15 +22,6 @@ Rasterizer::Rasterizer(int width, int height)
 
     sampleColor.assign(width * height * sampleCount, Vector4(0, 0, 0, 0));
 
-    // ncurses owns terminal setup/teardown and (later) input.
-    // Drawing bypasses it: frames are written with printf-style escape codes,
-    // so stdscr must never be modified or refreshed after this point.
-    initscr();
-    noecho();
-    cbreak();
-    curs_set(0);
-    refresh(); // flush ncurses' setup (alternate screen, cleared) once
-
     ClearVertexBuffer();
     ClearDepthBuffer();
 }
@@ -42,9 +29,6 @@ Rasterizer::Rasterizer(int width, int height)
 Rasterizer::~Rasterizer()
 {
     delete [] depthBuffer;
-    fputs("\x1b[0m", stdout);
-    fflush(stdout);
-    endwin(); // restores cursor, screen and tty modes
 }
 
 void Rasterizer::NDCtoScreen(int sizeBuffer)
@@ -64,27 +48,13 @@ void Rasterizer::DrawAllTriangles(int sizeBuffer)
     {
         DrawTriangle(vertexBuffer[i], vertexBuffer[i + 1], vertexBuffer[i + 2], vertexBuffer[i + 3], vertexBuffer[i + 4], vertexBuffer[i + 5]);
     }
-    auto rasterEnd = clock::now();
-    Present(); // resolves samples, so it must run before the depth buffer is cleared
-    auto presentEnd = clock::now();
-    rasterMs = std::chrono::duration<double, std::milli>(rasterEnd - start).count();
-    presentMs = std::chrono::duration<double, std::milli>(presentEnd - rasterEnd).count();
+    rasterMs = std::chrono::duration<double, std::milli>(clock::now() - start).count();
     ClearVertexBuffer();
-}
-
-void Rasterizer::SetOverlay(const std::vector<std::string>& lines)
-{
-    overlayLines = lines;
 }
 
 double Rasterizer::GetRasterMs() const
 {
     return rasterMs;
-}
-
-double Rasterizer::GetPresentMs() const
-{
-    return presentMs;
 }
 
 void Rasterizer::DrawTriangle(const Vector4& v1, const Vector4& color1, const Vector4& v2, const Vector4& color2, const Vector4& v3, const Vector4& color3)
@@ -164,11 +134,6 @@ uint8_t Rasterizer::ToByte(float v)
     return static_cast<uint8_t>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f);
 }
 
-int Rasterizer::AlphaToIndex(float alpha)
-{
-    return std::clamp(static_cast<int>(alpha * gradientSize), 0, gradientSize - 1);
-}
-
 void Rasterizer::ResolvePixel(int x, int y, uint8_t rgb[3], float& alpha) const
 {
     float r = 0, g = 0, b = 0, a = 0;
@@ -194,63 +159,6 @@ void Rasterizer::ResolvePixel(int x, int y, uint8_t rgb[3], float& alpha) const
     rgb[1] = ToByte(g / covered);
     rgb[2] = ToByte(b / covered);
     alpha = a / sampleCount;
-}
-
-void Rasterizer::Present()
-{
-    std::string out;
-    out.reserve(width * height * 8);
-    out += "\x1b[H";
-    int lastR = -1, lastG = -1, lastB = -1;
-    char buf[32];
-    for (int y = 0; y < height; ++y)
-    {
-        for (int x = 0; x < width; ++x)
-        {
-            uint8_t rgb[3];
-            float alpha;
-            ResolvePixel(x, y, rgb, alpha);
-            if (rgb[0] != lastR || rgb[1] != lastG || rgb[2] != lastB)
-            {
-                int n = snprintf(buf, sizeof(buf), "\x1b[38;2;%d;%d;%dm", rgb[0], rgb[1], rgb[2]);
-                out.append(buf, n);
-                lastR = rgb[0]; lastG = rgb[1]; lastB = rgb[2];
-            }
-            out += transparencyGradient[AlphaToIndex(alpha)];
-        }
-        if (y + 1 < height)
-        {
-            // Position the next row explicitly. ncurses disables the tty's
-            // \n -> \r\n translation, so a bare '\n' would not return to
-            // column 0 (and a full-width row would then wrap and scroll).
-            int n = snprintf(buf, sizeof(buf), "\x1b[0m\x1b[%d;1H", y + 2);
-            out.append(buf, n);
-            lastR = lastG = lastB = -1;
-        }
-    }
-    // Overlay: bright white on black, as a block against the bottom-right corner
-    int overlayWidth = 0;
-    for (const std::string& line : overlayLines)
-    {
-        overlayWidth = std::max(overlayWidth, static_cast<int>(line.size()));
-    }
-    overlayWidth = std::min(overlayWidth, width);
-    for (size_t i = 0; i < overlayLines.size(); ++i)
-    {
-        std::string line = overlayLines[i].substr(0, overlayWidth);
-        line.resize(overlayWidth, ' ');
-        int row = height - static_cast<int>(overlayLines.size()) + static_cast<int>(i) + 1;
-        if (row < 1)
-        {
-            continue;
-        }
-        int n = snprintf(buf, sizeof(buf), "\x1b[%d;%dH\x1b[0m\x1b[97;40m", row, width - overlayWidth + 1);
-        out.append(buf, n);
-        out += line;
-    }
-    out += "\x1b[0m";
-    fwrite(out.data(), 1, out.size(), stdout);
-    fflush(stdout);
 }
 
 void Rasterizer::GetBoundingBox(const Vector4& v1, const Vector4& v2, const Vector4& v3, int& minX, int& minY, int& maxX, int& maxY)

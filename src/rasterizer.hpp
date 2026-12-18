@@ -4,65 +4,14 @@
 #include "mat4.hpp"
 #include "operations.hpp"
 #include <cstdint>
-#include <string>
 #include <vector>
 
 class Rasterizer
 {
-    private:
-    int width;
-    int height;
-
-    Matrix4x4 viewportMatrix;
-
-    // Alpha -> character ramp used by Present(), from empty to a full block.
-    // Entries are UTF-8 strings because the last glyph is multi-byte.
-    static constexpr int gradientSize = 16;
-    const char* transparencyGradient[gradientSize] = {
-        " ", ".", ";", "|", "~", "[", "%", "+",
-        "?", "=", "*", "&", "@", "#", "$", "\u2588"
-    };
-
+    public:
     //Samples per pixel for MSAA
     static constexpr int sampleCount = 4;
     static_assert(sampleCount > 0 && (sampleCount & (sampleCount - 1)) == 0, "sampleCount must be a power of two");
-    float sampleOffsets[sampleCount][2];
-    std::vector<Vector4> sampleColor; // width * height * sampleCount
-
-    std::vector<std::string> overlayLines;
-    double rasterMs = 0;
-    double presentMs = 0;
-
-    public:
-    Vector4 vertexBuffer[20000]; // Assuming a maximum of 20000 vertices
-    float* depthBuffer; // one depth per sample: width * height * sampleCount
-    Rasterizer(int width, int height);
-
-    ~Rasterizer();
-
-    Rasterizer(const Rasterizer&) = delete;
-    Rasterizer& operator=(const Rasterizer&) = delete;
-
-    void NDCtoScreen(int sizeBuffer);
-
-    void DrawAllTriangles(int sizeBuffer);
-
-    // Text drawn over the bottom-right corner of every frame (one string per line, ASCII only).
-    void SetOverlay(const std::vector<std::string>& lines);
-
-    // Time spent rasterizing and writing the terminal output in the last DrawAllTriangles call.
-    double GetRasterMs() const;
-    double GetPresentMs() const;
-
-    private:
-    void DrawTriangle(const Vector4& v1, const Vector4& color1, const Vector4& v2, const Vector4& color2, const Vector4& v3, const Vector4& color3);
-
-    // Computes sampleOffsets for sampleCount samples.
-    void CalculateSampleOffsets();
-
-    // Tests each of the pixel's samples against the triangle. Covered samples that
-    // pass the depth test store their own interpolated depth and color.
-    void MSAA(int minx, int miny, int maxx, int maxy, const Vector4& v1, const Vector4& v2, const Vector4& v3, const Vector4& c1,const Vector4& c2,const Vector4& c3);
 
     // Normalized weights of a pixel relative to the three triangle vertices
     // (alpha1 + alpha2 + alpha3 == 1). Computed once per pixel and shared by
@@ -88,15 +37,52 @@ class Rasterizer
 
     static uint8_t ToByte(float v);
 
-    // Maps alpha in [0,1] to an index into transparencyGradient (clamped to 0..gradientSize-1).
-    static int AlphaToIndex(float alpha);
+    Vector4 vertexBuffer[20000]; // Assuming a maximum of 20000 vertices
+    float* depthBuffer; // one depth per sample: width * height * sampleCount
+    Rasterizer(int width, int height);
+
+    ~Rasterizer();
+
+    Rasterizer(const Rasterizer&) = delete;
+    Rasterizer& operator=(const Rasterizer&) = delete;
+
+    void NDCtoScreen(int sizeBuffer);
+
+    // Rasterizes into the sample buffers only; nothing is printed. The result stays
+    // readable through ResolvePixel() until the next call.
+    void DrawAllTriangles(int sizeBuffer);
+
+    int GetWidth() const;
+    int GetHeight() const;
+
+    // Position of a sample inside the pixel, (0,0) = top-left corner.
+    void GetSampleOffset(int sample, float& x, float& y) const;
 
     // Averages a pixel's samples. 
     void ResolvePixel(int x, int y, uint8_t rgb[3], float& alpha) const;
 
-    // Writes the whole frame with a single fwrite. Each pixel is one character
-    // chosen by alpha, drawn in its 24-bit ANSI foreground color.
-    void Present();
+    // Time spent rasterizing in the last DrawAllTriangles call.
+    double GetRasterMs() const;
+
+    private:
+    int width;
+    int height;
+
+    Matrix4x4 viewportMatrix;
+
+    float sampleOffsets[sampleCount][2];
+    std::vector<Vector4> sampleColor; // width * height * sampleCount
+
+    double rasterMs = 0;
+
+    void DrawTriangle(const Vector4& v1, const Vector4& color1, const Vector4& v2, const Vector4& color2, const Vector4& v3, const Vector4& color3);
+
+    // Computes sampleOffsets for sampleCount samples.
+    void CalculateSampleOffsets();
+
+    // Tests each of the pixel's samples against the triangle. Covered samples that
+    // pass the depth test store their own interpolated depth and color.
+    void MSAA(int minx, int miny, int maxx, int maxy, const Vector4& v1, const Vector4& v2, const Vector4& v3, const Vector4& c1,const Vector4& c2,const Vector4& c3);
 
     void GetBoundingBox(const Vector4& v1, const Vector4& v2, const Vector4& v3, int& minX, int& minY, int& maxX, int& maxY);
 
@@ -104,5 +90,21 @@ class Rasterizer
 
     void ClearVertexBuffer();
 };
+
+inline int Rasterizer::GetWidth() const
+{
+    return width;
+}
+
+inline int Rasterizer::GetHeight() const
+{
+    return height;
+}
+
+inline void Rasterizer::GetSampleOffset(int sample, float& x, float& y) const
+{
+    x = sampleOffsets[sample][0];
+    y = sampleOffsets[sample][1];
+}
 
 #endif
