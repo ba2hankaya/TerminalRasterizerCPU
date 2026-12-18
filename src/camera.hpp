@@ -3,7 +3,6 @@
 
 #include "mat4.hpp"
 #include "object.hpp"
-#include "operations.hpp"
 
 class Camera : public Object
 {
@@ -15,22 +14,27 @@ class Camera : public Object
 
     Matrix4x4 viewMatrix;
 
-    bool isObjectInFrustum(const Object& obj);
+    bool isObjectInFrustum(const Object& obj) const;
 
     public:
     Camera(float fov = 90, float aspectRatio = 1.0, float nearPlane = 1, float farPlane = 100.0);
 
     void UpdateDirty(Object* parent = nullptr) override;
 
-    std::vector<Object*> cullFrustumAndReturnRemaining();
+    std::vector<Object*> cullFrustumAndReturnRemaining() const;
 
-    std::vector<Object*> cullFrustum(const std::vector<Object*>& objects);
+    std::vector<Object*> cullFrustum(const std::vector<Object*>& objects) const;
 
-    Matrix4x4 getViewMatrix();
+    const Matrix4x4& getViewMatrix() const;
 
-    Matrix4x4 getProjectionMatrix();
+    Matrix4x4 getProjectionMatrix() const;
 
     void lookAt(const Vector4& target, const Vector4& up = Vector4(0, 1, 0, 0));
 };
+
+inline const Matrix4x4& Camera::getViewMatrix() const
+{
+    return viewMatrix;
+}
 
 #endif

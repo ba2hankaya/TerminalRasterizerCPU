@@ -24,11 +24,3 @@ void SceneGraph::updateDirty()
         objects[i]->UpdateDirty(parentIndex == -1 ? nullptr : objects[parentIndex]);
     }
 };
-std::vector<Object*> SceneGraph::getAllObjects() const
-{
-    return objects;
-};
-std::vector<int> SceneGraph::parentIndices() const 
-{
-    return _parentIndices;
-};

@@ -1,7 +1,8 @@
 #include "camera.hpp"
 #include <cmath>
+#include "operations.hpp"
 
-bool Camera::isObjectInFrustum(const Object& obj)
+bool Camera::isObjectInFrustum(const Object& obj) const
 {
     return true; //for testing
 }
@@ -30,12 +31,12 @@ void Camera::UpdateDirty(Object* parent)
     viewMatrix = rigidInverse(getWorldMatrix());
 }
 
-std::vector<Object*> Camera::cullFrustumAndReturnRemaining()
+std::vector<Object*> Camera::cullFrustumAndReturnRemaining() const
 {
     return std::vector<Object*>();
 }
 
-std::vector<Object*> Camera::cullFrustum(const std::vector<Object*>& objects)
+std::vector<Object*> Camera::cullFrustum(const std::vector<Object*>& objects) const
 {
     std::vector<Object*> remainingObjects;
     for(const auto& obj : objects)
@@ -48,12 +49,7 @@ std::vector<Object*> Camera::cullFrustum(const std::vector<Object*>& objects)
     return remainingObjects;
 }
 
-Matrix4x4 Camera::getViewMatrix()
-{
-    return viewMatrix;
-}
-
-Matrix4x4 Camera::getProjectionMatrix()
+Matrix4x4 Camera::getProjectionMatrix() const
 {
     float f = 1.0f / tan(fov * 0.5f * (3.14159265358979323846f / 180.0f));
     return Matrix4x4(
@@ -66,7 +62,7 @@ Matrix4x4 Camera::getProjectionMatrix()
 
 void Camera::lookAt(const Vector4& target, const Vector4& up)
 {
-    Matrix4x4 currentWorldMatrix = getWorldMatrix();
+    const Matrix4x4& currentWorldMatrix = getWorldMatrix();
     Vector4 eye(currentWorldMatrix(0,3), currentWorldMatrix(1,3), currentWorldMatrix(2,3), 1);
 
     Vector4 w = eye - target;

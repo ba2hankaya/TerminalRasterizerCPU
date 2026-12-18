@@ -122,9 +122,9 @@ void ApplyMVPToTrianglesAndPassToRasterizer(const std::vector<Triangle>& triangl
     }
     for (const auto& triangle : triangles)
     {
-        Vector4 v1 = triangle.x();
-        Vector4 v2 = triangle.y();
-        Vector4 v3 = triangle.z();
+        const Vector4& v1 = triangle.x();
+        const Vector4& v2 = triangle.y();
+        const Vector4& v3 = triangle.z();
 
         Vector4 transformedV1 = multiply(mvpMatrix, v1);
         Vector4 transformedV2 = multiply(mvpMatrix, v2);
@@ -149,14 +149,14 @@ void frame(SceneGraph& scene, Camera& camera, Rasterizer& rasterizer, FrameStats
 {
     auto transformStart = std::chrono::steady_clock::now();
     scene.updateDirty();
-    std::vector<Object*> sceneObjects = scene.getAllObjects();
+    const std::vector<Object*>& sceneObjects = scene.getAllObjects();
     std::vector<Object*> objects = camera.cullFrustum(sceneObjects);
-    Matrix4x4 viewMatrix = camera.getViewMatrix();
+    const Matrix4x4& viewMatrix = camera.getViewMatrix();
     Matrix4x4 projectionMatrix = camera.getProjectionMatrix();
     int sizeBuf = 0;
     for (const auto& obj : objects)
     {
-        Matrix4x4 modelMatrix = obj->getWorldMatrix();
+        const Matrix4x4& modelMatrix = obj->getWorldMatrix();
         Matrix4x4 mvpMatrix = multiply(projectionMatrix, multiply(viewMatrix, modelMatrix));
         ApplyMVPToTrianglesAndPassToRasterizer(obj->getTriangles(), mvpMatrix, rasterizer, sizeBuf);
     }

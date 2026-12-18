@@ -62,7 +62,7 @@ class Rasterizer
 
     // Tests each of the pixel's samples against the triangle. Covered samples that
     // pass the depth test store their own interpolated depth and color.
-    void MSAA(const int& minx, const int& miny, const int& maxx, const int& maxy, const Vector4& v1, const Vector4& v2, const Vector4& v3, const Vector4& c1,const Vector4& c2,const Vector4& c3);
+    void MSAA(int minx, int miny, int maxx, int maxy, const Vector4& v1, const Vector4& v2, const Vector4& v3, const Vector4& c1,const Vector4& c2,const Vector4& c3);
 
     // Normalized weights of a pixel relative to the three triangle vertices
     // (alpha1 + alpha2 + alpha3 == 1). Computed once per pixel and shared by

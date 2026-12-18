@@ -115,7 +115,7 @@ void Rasterizer::CalculateSampleOffsets()
     }
 }
 
-void Rasterizer::MSAA(const int& minx, const int& miny, const int& maxx, const int& maxy, const Vector4& v1, const Vector4& v2, const Vector4& v3, const Vector4& c1,const Vector4& c2,const Vector4& c3)
+void Rasterizer::MSAA(int minx, int miny, int maxx, int maxy, const Vector4& v1, const Vector4& v2, const Vector4& v3, const Vector4& c1,const Vector4& c2,const Vector4& c3)
 {
     for(int x = std::max(minx, 0); x <= std::min(maxx, width - 1); x += 1)
     {

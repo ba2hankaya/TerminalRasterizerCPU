@@ -1,15 +1,10 @@
 #include "object.hpp"
 #include <cmath>
 #include <stdexcept>
+#include "operations.hpp"
 
 Object::Object() : localMatrix(Matrix4x4::Identity()), worldMatrix(localMatrix)
 {
-}
-
-void Object::setLocalMatrix(const Matrix4x4& m)
-{
-    localMatrix = m;
-    _isDirty = true;
 }
 
 void Object::UpdateDirty(Object* parent)
@@ -21,21 +16,6 @@ void Object::UpdateDirty(Object* parent)
         worldMatrix = parent ? multiply(parent->getWorldMatrix(), localMatrix) : localMatrix;
         _isDirty = false;
     }
-}
-
-bool Object::isDirty()
-{
-    return _isDirty;
-}
-
-bool Object::parentChanged()
-{
-    return _parentChanged;
-}
-
-void Object::addTriangle(const Triangle& t)
-{
-    triangles.push_back(t);
 }
 
 void Object::createBox(float width, float height, float depth)
@@ -70,20 +50,6 @@ void Object::createBox(float width, float height, float depth)
                                colors[face[0]], colors[face[1]], colors[face[2]]);
     }
 }
-
-std::vector<Triangle> Object::getTriangles()
-{
-    return triangles;
-}
-
-Matrix4x4 Object::getLocalMatrix()
-{
-    return localMatrix;
-};
-Matrix4x4 Object::getWorldMatrix()
-{
-    return worldMatrix;
-};
 
 void Object::validateDimensions(float width, float height, float depth)
 {

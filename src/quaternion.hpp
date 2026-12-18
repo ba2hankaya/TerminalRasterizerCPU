@@ -29,4 +29,19 @@ Matrix4x4 quaternionToMatrix(const Quaternion& q);
 
 Quaternion matrixToQuaternion(const Matrix4x4& m);
 
+inline EulerAngles::EulerAngles(float pitch, float yaw, float roll)
+{
+    this->pitch = pitch;
+    this->yaw = yaw;
+    this->roll = roll;
+}
+
+inline Quaternion::Quaternion(float w, float x, float y, float z)
+{
+    this->w = w;
+    this->x = x;
+    this->y = y;
+    this->z = z;
+}
+
 #endif

@@ -2,21 +2,6 @@
 #include "quaternion.hpp"
 #include <cmath>
 
-EulerAngles::EulerAngles(float pitch, float yaw, float roll)
-{
-    this->pitch = pitch;
-    this->yaw = yaw;
-    this->roll = roll;
-}
-
-Quaternion::Quaternion(float w, float x, float y, float z)
-{
-    this->w = w;
-    this->x = x;
-    this->y = y;
-    this->z = z;
-}
-
 Matrix4x4 quaternionToMatrix(const Quaternion& q)
 {
     float xx = q.x * q.x;

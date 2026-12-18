@@ -5,6 +5,7 @@
 #include <tuple>
 
 #include "../src/camera.hpp"
+#include "../src/operations.hpp"
 #include "../src/scene_graph.hpp"
 
 namespace {
