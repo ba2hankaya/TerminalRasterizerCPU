@@ -48,7 +48,9 @@ int main()
     int target_lines = ttySize.first;
     int target_cols = ttySize.second;
 
-    long long unsigned int current_frame = 0;
+    double timeScale = 1.0; 
+    double animationTime = 0.0; // scaled seconds, advanced every frame by deltaTime * timeScale
+    auto previousFrameStart = steady_clock::now();
 
     Terminal terminal;
 
@@ -77,7 +79,11 @@ int main()
 
     while (running) {
         auto frameStart = steady_clock::now();
-        box.setLocalMatrix(multiply(rotation(EulerAngles( M_PI/2 * sin(current_frame/240.0), M_PI/4 * sin(current_frame/120.0) , M_PI/4 * sin(current_frame/120.0))),translation(Vector3(0,0,0))));
+        // Animate from the time between frames so the speed doesn't depend on the frame rate.
+        double deltaTime = duration<double>(frameStart - previousFrameStart).count();
+        previousFrameStart = frameStart;
+        animationTime += deltaTime * timeScale;
+        box.setLocalMatrix(multiply(rotation(EulerAngles( M_PI/2 * sin(animationTime/4.0), M_PI/4 * sin(animationTime/2.0) , M_PI/4 * sin(animationTime/2.0))),translation(Vector3(0,0,0))));
         next_frame += frame_duration;
         frame(scene, camera, rasterizer, stats);
         auto presentStart = steady_clock::now();
@@ -114,8 +120,13 @@ int main()
             statFrameMs = statTransformMs = statRasterMs = statPresentMs = 0;
             statWindowStart = workEnd;
         }
+        // If the frame ran late, drop the missed slots instead of running frames back to back until the schedule catches up.
+        auto now = steady_clock::now();
+        if (now > next_frame)
+        {
+            next_frame = now;
+        }
         std::this_thread::sleep_until(next_frame);
-        current_frame++;
     }
 
     return 0; 
